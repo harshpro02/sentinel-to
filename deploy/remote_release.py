@@ -22,7 +22,12 @@ def main():
     parser.add_argument('--sentinel-tag', required=True)
     parser.add_argument('--matching-tag', required=True)
     parser.add_argument('--bucket', required=True)
+    parser.add_argument('--domain', default='')
     args = parser.parse_args()
+    if args.domain and not re.fullmatch(r'[a-z0-9.-]+', args.domain):
+        raise SystemExit('The domain must be a plain lowercase hostname.')
+    sentinel_hosts = ([f'sentinel.{args.domain}'] if args.domain else []) + [f'sentinel.{args.ip}.sslip.io']
+    matching_hosts = ([f'exchange.{args.domain}'] if args.domain else []) + [f'exchange.{args.ip}.sslip.io']
     root = Path('/opt/portfolio')
     config = root / '.env.production'
     values = {}
@@ -35,7 +40,7 @@ def main():
         raise SystemExit('The feed key format needs manual review before writing deployment configuration.')
     for name in ['POSTGRES_PASSWORD', 'DATABASE_PASSWORD', 'MATCHING_DATABASE_PASSWORD']:
         values.setdefault(name, secrets.token_urlsafe(36))
-    values.update(COMPOSE_PROJECT_NAME='portfolio-production', SITE_ADDRESS=f'sentinel.{args.ip}.sslip.io', MATCHING_SITE_ADDRESS=f'exchange.{args.ip}.sslip.io', SENTINEL_ALLOWED_HOSTS=f'sentinel.{args.ip}.sslip.io,api,127.0.0.1', ONTARIO_511_API_KEY=key, DATABASE_NAME='sentinel', DATABASE_USER='sentinel_app', IMAGE_REGISTRY_PREFIX=args.registry_prefix, IMAGE_TAG=args.sentinel_tag, MATCHING_IMAGE_TAG=args.matching_tag, HTTP_PORT='80', HTTPS_PORT='443', HTTP_BIND='0.0.0.0', SENTINEL_REQUESTS_PER_MINUTE='120')
+    values.update(COMPOSE_PROJECT_NAME='portfolio-production', SITE_ADDRESS=', '.join(sentinel_hosts), MATCHING_SITE_ADDRESS=', '.join(matching_hosts), SENTINEL_ALLOWED_HOSTS=','.join(sentinel_hosts + ['api', '127.0.0.1']), ONTARIO_511_API_KEY=key, DATABASE_NAME='sentinel', DATABASE_USER='sentinel_app', IMAGE_REGISTRY_PREFIX=args.registry_prefix, IMAGE_TAG=args.sentinel_tag, MATCHING_IMAGE_TAG=args.matching_tag, HTTP_PORT='80', HTTPS_PORT='443', HTTP_BIND='0.0.0.0', SENTINEL_REQUESTS_PER_MINUTE='120')
     with os.fdopen(os.open(str(config), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as output:
         output.write(''.join(f'{name}={value}\n' for name, value in values.items()))
     registry = args.registry_prefix.split('/')[0]
@@ -62,7 +67,7 @@ def main():
     Path('/etc/cron.d/portfolio-backup').write_text('17 4 * * * root /usr/bin/python3 /opt/portfolio/current/deploy/backup_remote.py >> /var/log/portfolio-backup.log 2>&1\n')
     os.chmod('/etc/cron.d/portfolio-backup', 0o600)
     Path('/etc/logrotate.d/portfolio-backup').write_text('/var/log/portfolio-backup.log {\n daily\n rotate 7\n compress\n missingok\n notifempty\n copytruncate\n}\n')
-    print(json.dumps({'released': True, 'sentinel': f'https://sentinel.{args.ip}.sslip.io', 'matching': f'https://exchange.{args.ip}.sslip.io', 'sentinel_tag': args.sentinel_tag, 'matching_tag': args.matching_tag}))
+    print(json.dumps({'released': True, 'sentinel': f'https://{sentinel_hosts[0]}', 'matching': f'https://{matching_hosts[0]}', 'sentinel_tag': args.sentinel_tag, 'matching_tag': args.matching_tag}))
 
 
 if __name__ == '__main__':

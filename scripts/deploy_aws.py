@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import socket
 import subprocess
 import tarfile
 import tempfile
@@ -24,6 +25,7 @@ def main():
     parser.add_argument('--region', default='us-east-1')
     parser.add_argument('--profile', default='portfolio')
     parser.add_argument('--matching-repo', type=Path, default=ROOT.parent / 'trade-matching-engine')
+    parser.add_argument('--domain', default='', help='Serve the apps at sentinel.<domain> and exchange.<domain> as well as the sslip.io names')
     parser.add_argument('--apply', action='store_true')
     args = parser.parse_args()
     stage = Path(tempfile.mkdtemp(prefix='portfolio-deploy-')).resolve()
@@ -67,6 +69,16 @@ def main():
         aws('cloudformation', 'deploy', '--stack-name', 'portfolio-demo', '--template-file', '/workspace/deploy/aws-portfolio.json', '--capabilities', 'CAPABILITY_IAM', '--no-fail-on-empty-changeset', '--parameter-overrides', f'HostAmi={host_ami}', '--tags', 'Project=portfolio-demo', raw=True)
         stack = aws('cloudformation', 'describe-stacks', '--stack-name', 'portfolio-demo')['Stacks'][0]
         outputs = {item['OutputKey']: item['OutputValue'] for item in stack['Outputs']}
+        if args.domain:
+            for name in [f'sentinel.{args.domain}', f'exchange.{args.domain}']:
+                try:
+                    resolved = socket.gethostbyname(name)
+                except OSError:
+                    resolved = None
+                if resolved != outputs['PublicIp']:
+                    raise SystemExit(f'{name} must resolve to {outputs["PublicIp"]} (DNS only, not proxied) before release, or HTTPS certificates cannot be issued.')
+            outputs['SentinelUrl'] = f'https://sentinel.{args.domain}'
+            outputs['MatchingUrl'] = f'https://exchange.{args.domain}'
         prefix = outputs['RegistryPrefix']
         registry = prefix.split('/')[0]
         password = aws('ecr', 'get-login-password', raw=True)
@@ -104,7 +116,7 @@ def main():
         else:
             raise SystemExit('The EC2 management agent is not ready. Inspect bootstrap logs; do not create another stack.')
         release = f'/opt/portfolio/releases/{release_id}'
-        commands = ['set -eu', 'for attempt in $(seq 1 60); do test -f /opt/portfolio/bootstrap-ready && break; sleep 5; done', 'test -f /opt/portfolio/bootstrap-ready', f'mkdir -p {shlex.quote(release)}', f'aws s3 cp s3://{bucket}/releases/{archive.name} /opt/portfolio/release.tar.gz --region {args.region} --only-show-errors', f'tar -xzf /opt/portfolio/release.tar.gz -C {shlex.quote(release)}', 'python3 ' + shlex.quote(release + '/deploy/remote_release.py') + ' ' + ' '.join(shlex.quote(value) for value in ['--ip', outputs['PublicIp'], '--region', args.region, '--registry-prefix', prefix, '--sentinel-tag', sentinel_tag, '--matching-tag', matching_tag, '--bucket', bucket])]
+        commands = ['set -eu', 'for attempt in $(seq 1 60); do test -f /opt/portfolio/bootstrap-ready && break; sleep 5; done', 'test -f /opt/portfolio/bootstrap-ready', f'mkdir -p {shlex.quote(release)}', f'aws s3 cp s3://{bucket}/releases/{archive.name} /opt/portfolio/release.tar.gz --region {args.region} --only-show-errors', f'tar -xzf /opt/portfolio/release.tar.gz -C {shlex.quote(release)}', 'python3 ' + shlex.quote(release + '/deploy/remote_release.py') + ' ' + ' '.join(shlex.quote(value) for value in ['--ip', outputs['PublicIp'], '--region', args.region, '--registry-prefix', prefix, '--sentinel-tag', sentinel_tag, '--matching-tag', matching_tag, '--bucket', bucket] + (['--domain', args.domain] if args.domain else []))]
         request = stage / 'command.json'
         request.write_text(json.dumps({'DocumentName': 'AWS-RunShellScript', 'InstanceIds': [instance], 'Parameters': {'commands': commands, 'executionTimeout': ['900']}}), encoding='utf-8')
         command_id = aws('ssm', 'send-command', '--cli-input-json', 'file:///stage/command.json')['Command']['CommandId']

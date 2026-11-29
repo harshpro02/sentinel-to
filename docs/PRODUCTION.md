@@ -23,7 +23,9 @@ Commit both repositories first. The server-side Ontario 511 key must exist in th
 
 The helper builds three images locally before provisioning, publishes immutable commit tags, stores the feed key as an SSM SecureString, and sends a release command to the instance. It writes a nonsecret, ignored `deploy/last-release.local.json` receipt. If a release fails, inspect the existing CloudFormation stack and SSM command before retrying; do not create duplicate stacks.
 
-Caddy terminates HTTPS on the generated sslip.io hostnames. PostgreSQL services have no host ports. Sentinel migrations use a separate administrative credential; the running API uses a restricted role. Persistent Docker volumes retain database and certificate data across container replacement. Do not remove volumes to troubleshoot a release.
+To serve the apps on your own domain, first add DNS-only (not proxied) `A` records for `sentinel.<domain>` and `exchange.<domain>` pointing at the Elastic IP, then release with `--domain <domain>`. The helper refuses to release until both names resolve to the host. The production demo uses `--domain trycitalis.com`.
+
+Caddy terminates HTTPS on the custom hostnames, when given, and on the generated sslip.io hostnames, which keep working so older links do not break. PostgreSQL services have no host ports. Sentinel migrations use a separate administrative credential; the running API uses a restricted role. Persistent Docker volumes retain database and certificate data across container replacement. Do not remove volumes to troubleshoot a release.
 
 ## Verification and recovery
 
