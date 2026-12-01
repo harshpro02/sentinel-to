@@ -129,6 +129,8 @@ Ontario 511 data is provided as available and may differ from actual road condit
 
 Sentinel runs on one EC2 t3.small host defined with CloudFormation. Docker Compose starts the API, the built frontend and PostgreSQL as containers; Caddy terminates HTTPS. Only ports 80 and 443 are public, PostgreSQL has no host port, and administration uses Systems Manager instead of SSH. The host reaches AWS through a scoped instance role, so no AWS keys are stored on the server. The Ontario 511 key is stored as an SSM SecureString.
 
+The same host also serves three other portfolio demos from their own repositories: [Crossing](https://github.com/harshpro02/trade-matching-engine) (Spring Boot and its own PostgreSQL), [Guardian](https://github.com/harshpro02/network-security-ml) (FastAPI), and the rate-limited relay that lets [Alibi](https://github.com/harshpro02/The-Interrogation-Room) be played without a Gemini key. Each runs in its own container with a memory limit, and Caddy routes each hostname to it. Guardian moved here from a free host that took about 30 seconds to wake. A 1 GB swap file absorbs short memory peaks on the 2 GB host.
+
 Migrations use the administrator credential; the running API uses the restricted application role. Nightly PostgreSQL backups go to private encrypted S3 storage, and recovery was verified by restoring into a separate database. HTTP client request logs are disabled at INFO/DEBUG levels because upstream URLs contain the feed key. Do not enable verbose HTTP tracing with real credentials. Release steps, costs and shutdown: [docs/PRODUCTION.md](docs/PRODUCTION.md).
 
 ```text

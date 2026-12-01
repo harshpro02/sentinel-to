@@ -47,3 +47,28 @@
     }
     reverse_proxy matching-api:8080
 }
+
+{$GUARDIAN_SITE_ADDRESS} {
+    encode zstd gzip
+    request_body {
+        max_size 11MB
+    }
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        X-Frame-Options DENY
+        -Server
+    }
+    reverse_proxy guardian:8000
+}
+
+{$ALIBI_SITE_ADDRESS} {
+    request_body {
+        max_size 64KB
+    }
+    header {
+        X-Content-Type-Options nosniff
+        -Server
+    }
+    reverse_proxy alibi-relay:8080
+}

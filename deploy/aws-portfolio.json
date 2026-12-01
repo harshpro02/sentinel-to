@@ -1,6 +1,6 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "One budget-conscious EC2 host for Sentinel and Matching Engine; no NAT or public databases.",
+  "Description": "One budget-conscious EC2 host for the portfolio demos (Sentinel, Crossing, Guardian, Alibi relay); no NAT or public databases.",
   "Parameters": {
     "HostAmi": {
       "Type": "AWS::EC2::Image::Id",
@@ -342,6 +342,18 @@
                         "MatchingImage",
                         "Arn"
                       ]
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "GuardianImage",
+                        "Arn"
+                      ]
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "AlibiRelayImage",
+                        "Arn"
+                      ]
                     }
                   ]
                 },
@@ -385,9 +397,14 @@
                   "Action": [
                     "ssm:GetParameter"
                   ],
-                  "Resource": {
-                    "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/portfolio-demo/ontario-511-key"
-                  }
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/portfolio-demo/ontario-511-key"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/portfolio-demo/alibi-gemini-key"
+                    }
+                  ]
                 },
                 {
                   "Effect": "Allow",
@@ -505,6 +522,52 @@
           ]
         }
       }
+    },
+    "GuardianImage": {
+      "Type": "AWS::ECR::Repository",
+      "Properties": {
+        "RepositoryName": "portfolio-demo-guardian",
+        "ImageTagMutability": "IMMUTABLE",
+        "ImageScanningConfiguration": {
+          "ScanOnPush": true
+        },
+        "EncryptionConfiguration": {
+          "EncryptionType": "AES256"
+        },
+        "LifecyclePolicy": {
+          "LifecyclePolicyText": "{\"rules\": [{\"rulePriority\": 1, \"description\": \"Keep last ten image versions\", \"selection\": {\"tagStatus\": \"any\", \"countType\": \"imageCountMoreThan\", \"countNumber\": 10}, \"action\": {\"type\": \"expire\"}}]}"
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "portfolio-demo"
+          }
+        ]
+      },
+      "DeletionPolicy": "Retain"
+    },
+    "AlibiRelayImage": {
+      "Type": "AWS::ECR::Repository",
+      "Properties": {
+        "RepositoryName": "portfolio-demo-alibi-relay",
+        "ImageTagMutability": "IMMUTABLE",
+        "ImageScanningConfiguration": {
+          "ScanOnPush": true
+        },
+        "EncryptionConfiguration": {
+          "EncryptionType": "AES256"
+        },
+        "LifecyclePolicy": {
+          "LifecyclePolicyText": "{\"rules\": [{\"rulePriority\": 1, \"description\": \"Keep last ten image versions\", \"selection\": {\"tagStatus\": \"any\", \"countType\": \"imageCountMoreThan\", \"countNumber\": 10}, \"action\": {\"type\": \"expire\"}}]}"
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "portfolio-demo"
+          }
+        ]
+      },
+      "DeletionPolicy": "Retain"
     }
   },
   "Outputs": {
@@ -536,6 +599,16 @@
     "MatchingUrl": {
       "Value": {
         "Fn::Sub": "https://exchange.${Address}.sslip.io"
+      }
+    },
+    "GuardianUrl": {
+      "Value": {
+        "Fn::Sub": "https://guardian.${Address}.sslip.io"
+      }
+    },
+    "AlibiRelayUrl": {
+      "Value": {
+        "Fn::Sub": "https://alibi.${Address}.sslip.io"
       }
     }
   }

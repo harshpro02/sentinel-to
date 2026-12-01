@@ -1,0 +1,39 @@
+services:
+  web:
+    environment:
+      GUARDIAN_SITE_ADDRESS: ${GUARDIAN_SITE_ADDRESS:?Set GUARDIAN_SITE_ADDRESS}
+      ALIBI_SITE_ADDRESS: ${ALIBI_SITE_ADDRESS:?Set ALIBI_SITE_ADDRESS}
+  guardian:
+    image: ${IMAGE_REGISTRY_PREFIX:-}guardian:${GUARDIAN_IMAGE_TAG:-local}
+    environment:
+      ALLOW_LIVE_CAPTURE: '0'
+      PORT: '8000'
+    networks: [edge]
+    mem_limit: 384m
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    logging:
+      options: {max-size: 10m, max-file: '3'}
+  alibi-relay:
+    image: ${IMAGE_REGISTRY_PREFIX:-}alibi-relay:${ALIBI_IMAGE_TAG:-local}
+    environment:
+      GEMINI_API_KEY: ${ALIBI_GEMINI_API_KEY:?Set ALIBI_GEMINI_API_KEY}
+      ALLOWED_ORIGINS: https://harshpro02.github.io
+      RELAY_PER_VISITOR: '30'
+      RELAY_WINDOW_SECONDS: '600'
+      RELAY_PER_DAY: '1500'
+    networks: [edge]
+    mem_limit: 64m
+    restart: unless-stopped
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    logging:
+      options: {max-size: 10m, max-file: '3'}
