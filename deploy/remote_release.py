@@ -57,7 +57,8 @@ def main():
     if not re.fullmatch(r'[A-Za-z0-9_=.-]+', key):
         raise SystemExit('The feed key format needs manual review before writing deployment configuration.')
     gemini_key = json.loads(run(['aws', 'ssm', 'get-parameter', '--region', args.region, '--name', '/portfolio-demo/alibi-gemini-key', '--with-decryption', '--query', 'Parameter.Value', '--output', 'json'], capture=True))
-    if not re.fullmatch(r'[A-Za-z0-9_-]+', gemini_key):
+    # Google AI Studio now issues keys like AQ.<token> as well as AIza...; both are shell- and dotenv-safe.
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+', gemini_key):
         raise SystemExit('The Alibi relay key format needs manual review before writing deployment configuration.')
     for name in ['POSTGRES_PASSWORD', 'DATABASE_PASSWORD', 'MATCHING_DATABASE_PASSWORD']:
         values.setdefault(name, secrets.token_urlsafe(36))
